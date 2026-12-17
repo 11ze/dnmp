@@ -49,3 +49,36 @@ git add .upstream-sync && git commit -m "chore: 更新上游审阅基线"
 - `services/nginx/Dockerfile`（支持参数化版本与 `certbot`）
 - `services/php74/extensions/install.sh`（保留 PHP 7.3/7.4 的 `xdebug` 版本判断；`services/php73` 不升级 `mongodb-1.20.1`）
 - `docker-compose.11ze.yml`、`env.11ze`、`zshrc.alias.11ze`、`crontabs/`、`fonts/`、`services/mysql8/`、`services/redis6/`、`services/redis7/`
+- `install-php-extensions` 建议直接从官方 Release（`https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions`）更新，避免上游 `master` 源码触发警告与 sleep
+
+## 日常重建与多机同步备忘
+
+### 多台电脑同步
+
+拉取更新后，如 `docker-compose.11ze.yml` 或 `env.11ze` 有变化，记得对比并同步到本地被 `.gitignore` 忽略的实际运行文件：
+
+```bash
+git pull
+diff -u docker-compose.yml docker-compose.11ze.yml
+diff -u .env env.11ze
+```
+
+### 安全重建 PHP 镜像（含备份、回滚与清理）
+
+`build` 失败不会覆盖现有镜像；建议先备份旧镜像再重建，验证通过后再清理：
+
+```bash
+# 1. 备份并重建（以 php73 php74 php82 为例，也可只填单个服务名）
+for s in php73 php74 php82; do docker tag "dnmp-${s}:latest" "dnmp-${s}:bak"; done
+docker compose build php73 php74 php82 && docker compose up -d --remove-orphans php73 php74 php82
+
+# 2. 验证版本与脚本
+docker compose ps
+for s in php73 php74 php82; do echo "=== ${s} ==="; docker exec "${s}" php -v | head -n 1; docker exec "${s}" install-php-extensions | head -n 1; done
+
+# 3. 确认站点正常后清理备份与构建缓存
+docker rmi dnmp-php73:bak dnmp-php74:bak dnmp-php82:bak && docker builder prune -f
+
+# 如需回滚到旧镜像
+# for s in php73 php74 php82; do docker tag "dnmp-${s}:bak" "dnmp-${s}:latest"; done && docker compose up -d --no-build php73 php74 php82
+```
