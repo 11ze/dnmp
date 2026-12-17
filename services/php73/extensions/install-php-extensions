@@ -21,7 +21,7 @@ if ! which docker-php-ext-configure >/dev/null || ! which docker-php-ext-enable 
 	exit 1
 fi
 
-IPE_VERSION=master
+IPE_VERSION=2.13.4
 
 # The versions of the libraries that we compile/download manually (for recent PHP versions/distros).
 # They can be overridden by setting the environment variables with the same names.
